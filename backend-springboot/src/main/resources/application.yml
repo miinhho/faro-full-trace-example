@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: backend-springboot
+
+server:
+  port: ${SERVER_PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+otel:
+  service:
+    name: ${OTEL_SERVICE_NAME:backend-springboot}
+  resource:
+    attributes:
+      deployment.environment: local
+      service.version: 1.0.0
+  traces:
+    exporter: otlp
+  metrics:
+    exporter: none
+  logs:
+    exporter: none
+  exporter:
+    otlp:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}
+      protocol: http/protobuf
+  propagators:
+    - tracecontext
+    - baggage
+  instrumentation:
+    logback-mdc:
+      enabled: true
+    logback-appender:
+      enabled: false

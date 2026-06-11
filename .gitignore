@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+target
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+.idea
+.vscode
+.DS_Store
+*.log

@@ -1,0 +1,86 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins:
+            - http://localhost:5173
+          allowed_headers:
+            - traceparent
+            - tracestate
+            - baggage
+            - content-type
+
+  filelog:
+    include:
+      - /var/lib/docker/containers/*/*.log
+    start_at: end
+    include_file_path: true
+    operators:
+      - id: docker_json
+        type: json_parser
+        parse_from: body
+        parse_to: attributes.docker
+      - id: body_from_docker_log
+        type: move
+        from: attributes.docker.log
+        to: body
+      - id: parse_app_json
+        type: json_parser
+        parse_from: body
+        parse_to: attributes.app
+        if: 'body matches "^\\s*\\{"'
+
+processors:
+  batch:
+
+  resource/defaults:
+    attributes:
+      - key: deployment.environment
+        value: local
+        action: upsert
+
+  transform/logs:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["service.name"], attributes["app"]["service.name"]) where attributes["app"]["service.name"] != nil
+          - set(attributes["trace_id"], attributes["app"]["trace_id"]) where attributes["app"]["trace_id"] != nil
+          - set(attributes["span_id"], attributes["app"]["span_id"]) where attributes["app"]["span_id"] != nil
+          - set(attributes["level"], attributes["app"]["level"]) where attributes["app"]["level"] != nil
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource/defaults, batch]
+      exporters: [otlp/tempo]
+
+    logs:
+      receivers: [otlp, filelog]
+      processors: [resource/defaults, transform/logs, batch]
+      exporters: [otlphttp/loki]
+
+    metrics:
+      receivers: [otlp]
+      processors: [resource/defaults, batch]
+      exporters: [prometheus]

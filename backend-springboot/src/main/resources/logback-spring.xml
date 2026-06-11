@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <springProperty scope="context" name="serviceName" source="spring.application.name" defaultValue="backend-springboot" />
+
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+      <providers>
+        <timestamp>
+          <fieldName>timestamp</fieldName>
+        </timestamp>
+        <logLevel>
+          <fieldName>level</fieldName>
+        </logLevel>
+        <pattern>
+          <pattern>
+            {
+              "service.name": "${serviceName}",
+              "trace_id": "%X{trace_id:-}",
+              "span_id": "%X{span_id:-}",
+              "logger": "%logger",
+              "message": "%message"
+            }
+          </pattern>
+        </pattern>
+        <stackTrace>
+          <fieldName>exception</fieldName>
+        </stackTrace>
+      </providers>
+    </encoder>
+  </appender>
+
+  <appender name="OTEL" class="io.opentelemetry.instrumentation.logback.mdc.v1_0.OpenTelemetryAppender">
+    <appender-ref ref="CONSOLE" />
+  </appender>
+
+  <root level="INFO">
+    <appender-ref ref="OTEL" />
+  </root>
+</configuration>

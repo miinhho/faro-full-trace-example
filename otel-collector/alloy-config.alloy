@@ -1,0 +1,36 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+otelcol.receiver.faro "frontend" {
+  endpoint = "0.0.0.0:12347"
+
+  cors {
+    allowed_origins = ["http://localhost:5173"]
+    allowed_headers = ["*"]
+    max_age         = 7200
+  }
+
+  output {
+    logs   = [otelcol.processor.batch.faro.input]
+    traces = [otelcol.processor.batch.faro.input]
+  }
+}
+
+otelcol.processor.batch "faro" {
+  output {
+    logs   = [otelcol.exporter.otlp.collector.input]
+    traces = [otelcol.exporter.otlp.collector.input]
+  }
+}
+
+otelcol.exporter.otlp "collector" {
+  client {
+    endpoint = "otel-collector:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
